@@ -135,7 +135,7 @@
         productName: "Veck.io",
         productVersion: "0.0.2482",
         autoSyncPersistentDataPath: true,
-        devicePixelRatio: resolutionScale
+        devicePixelRatio: resolutionScale, elementPointerLock: true
       };
 
       var loader = document.createElement("script");
@@ -160,6 +160,47 @@
         fail("The Unity loader could not be downloaded.", loaderUrl);
       };
       document.body.appendChild(loader);
+    })();
+
+    /* Click-to-lock: the game only locks the mouse once a match is running.
+       The browser hides the cursor and sends mouse movement to the canvas so
+       the player can look around. Esc releases it at any time. */
+    (function () {
+      var canvas = document.querySelector("#unity-canvas");
+      if (!canvas) return;
+      var hint = document.createElement("div");
+      hint.id = "nx-pointer-hint";
+      hint.textContent = "Click the game to lock your mouse \u00b7 Esc to let go";
+      hint.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:999px;background:rgba(10,10,12,.82);border:1px solid rgba(255,214,0,.4);color:#fff;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center;max-width:calc(100vw - 32px);";
+      document.body.appendChild(hint);
+
+      function inMatch() {
+        return String(location.hash || "").replace("#", "").length > 0;
+      }
+      function updateHint() {
+        var locked = document.pointerLockElement === canvas;
+        hint.style.opacity = (inMatch() && !locked) ? "1" : "0";
+      }
+      function lock() {
+        if (!inMatch() || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+        try {
+          var p = canvas.requestPointerLock();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        } catch (e) {}
+      }
+      document.addEventListener("click", function (event) {
+        if (event.target !== canvas && !canvas.contains(event.target)) return;
+        lock();
+      }, true);
+      document.addEventListener("pointerlockchange", updateHint);
+      document.addEventListener("pointerlockerror", function () {
+        hint.textContent = "Your browser blocked mouse lock. Click the game again, or open the game in its own tab.";
+        hint.style.opacity = "1";
+      });
+      window.addEventListener("hashchange", updateHint);
+      window.addEventListener("load", updateHint);
+      setInterval(updateHint, 1000);
+      updateHint();
     })();
   </script>
 </body>
